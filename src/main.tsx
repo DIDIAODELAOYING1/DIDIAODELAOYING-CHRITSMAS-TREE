@@ -1,27 +1,33 @@
 import gsap from 'gsap'
-import { Eye, EyeOff, Images, MousePointer2, Move, Play, Plus, Square, RotateCcw, Settings2, SkipForward, TreePine, ZoomIn, ZoomOut } from 'lucide-react'
+import { Eye, EyeOff, Images, Maximize, Minimize, MousePointer2, Move, Play, Plus, Square, RotateCcw, Settings2, SkipForward, TreePine, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useMemo, useReducer, useRef, useState, type MouseEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MathUtils, type Camera, type Mesh } from 'three'
+import { MathUtils, Vector3, type Camera, type Mesh } from 'three'
 import { Album } from './album'
-import { useActivePage, useMedia } from './display'
-import { Blessing, IntroSettings, readRecipient, storeRecipient } from './intro-settings'
+import { useActivePage, useFullscreen, useMedia } from './display'
+import { Blessing, EnergyRelease, IntroSelection, ThemeSettings, launchSparks, readRecipient, storeRecipient, type LaunchSpark } from './intro-settings'
 import { examples, imageAccept, useMemoryLibrary } from './memories'
-import { createMotion, introTimeline, isExploded, isInteractive, isIntro, transition, type SceneState } from './motion'
+import { createOpeningMotion, introTimeline, isExploded, isInteractive, isIntro, transition, type SceneState } from './motion'
 import { PhotoCards } from './photo-cards'
 import { Scene } from './scene'
 import { useSceneInput } from './scene-input'
+import { readTheme, storeTheme, themeById, useSceneTheme, type ThemeId } from './themes'
 import './style.css'
 
-const openingPreview = { base: .25, star: .27 }
-
 function App() {
-  const motion = useMemo(() => ({ ...createMotion(), ...openingPreview }), [])
+  const motion = useMemo(createOpeningMotion, [])
   const [state, send] = useReducer(transition, { mode: 'INTRO_SETUP' } satisfies SceneState)
   const [uiVisible, setUiVisible] = useState(false)
+  const [themeId, setThemeId] = useState(readTheme)
+  const [sparks, setSparks] = useState<LaunchSpark[]>([])
+  const launchLocked = useRef(false)
+  const experience = useRef<HTMLElement>(null)
   const compact = useMedia('(max-width: 720px), (pointer: coarse)')
   const reduced = useMedia('(prefers-reduced-motion: reduce)')
   const active = useActivePage()
+  const { fullscreen, toggleFullscreen } = useFullscreen()
+  const theme = themeById(themeId)
+  const sceneTheme = useSceneTheme(theme, experience, reduced)
   const library = useMemoryLibrary()
   const photos = library.photos.length ? library.photos : examples
   const [albumOpen, setAlbumOpen] = useState(false)
@@ -42,6 +48,7 @@ function App() {
   const upload = () => uploadInput.current?.click()
   const opening = isIntro(state)
   const setup = state.mode === 'INTRO_SETUP'
+  const handoff = state.mode === 'INTRO_HANDOFF'
   const exploded = isExploded(state)
   const interactive = isInteractive(state)
   const focusedId = photos.some(photo => photo.id === selectedPhoto) ? selectedPhoto : null
@@ -57,13 +64,30 @@ function App() {
     resetPhoto()
     send({ type: 'toggle' })
   }
-  function beginIntro() {
+  function selectTheme(id: ThemeId) {
+    setThemeId(id)
+    storeTheme(id)
+  }
+  function beginIntro(recipientName: string, origins: Parameters<typeof launchSparks>[0]) {
+    if (!setup || launchLocked.current) return
+    launchLocked.current = true
+    const bounds = viewRef.current?.getBoundingClientRect()
+    const projected = camera.current ? new Vector3(0, motion.starY, 0).project(camera.current) : null
+    if (bounds && projected && !reduced) {
+      const x = bounds.left + (projected.x + 1) * bounds.width / 2
+      const y = bounds.top + (1 - projected.y) * bounds.height / 2
+      setSparks(launchSparks(origins, themeId, x, y))
+    }
+    storeTheme(themeId)
+    setRecipient(recipientName)
+    storeRecipient(recipientName)
     resetPhoto()
     setSettingsNotice('')
     send({ type: 'begin' })
   }
   function replayIntro() {
     resetPhoto()
+    setSparks([])
     setSettingsNotice('')
     send({ type: 'replay' })
   }
@@ -71,11 +95,13 @@ function App() {
     if (!focusedId || !(event.target instanceof Node) || viewRef.current?.contains(event.target)) return
     resetPhoto()
   }
-  function saveRecipient(value: string) {
+  function applyTheme(id: ThemeId, value: string, replay: boolean) {
+    selectTheme(id)
     setRecipient(value)
     const saved = storeRecipient(value)
     setSettingsOpen(false)
-    setSettingsNotice(saved && value ? '已保存祝福对象' : '开场设置已更新')
+    if (replay) replayIntro()
+    else setSettingsNotice(saved ? '主题设置已保存' : '主题已应用')
   }
   function selectPhoto(id: string) {
     if (!interactive) return
@@ -129,13 +155,24 @@ function App() {
   }, [settingsNotice])
 
   useEffect(() => {
-    Object.assign(motion, createMotion(), openingPreview)
+    Object.assign(motion, createOpeningMotion())
+    experience.current?.style.setProperty("--setup-opacity", "1")
     if (flash.current) flash.current.style.opacity = '0'
-    if (setup) return
+    if (setup) {
+      launchLocked.current = false
+      return
+    }
     const timeline = introTimeline(motion, send, reduced)
     intro.current = timeline
     timeline.eventCallback('onUpdate', () => {
-      if (flash.current) flash.current.style.opacity = String(motion.flash * .62)
+      if (flash.current) {
+        flash.current.style.opacity = String(motion.flash * .66)
+        const height = MathUtils.lerp(72, 24, MathUtils.clamp(motion.starY / 5.61, 0, 1))
+        flash.current.style.setProperty('--flash-y', height + '%')
+      }
+      if (motion.panelFade < 1 || experience.current?.style.getPropertyValue('--setup-opacity') !== '0') {
+        experience.current?.style.setProperty('--setup-opacity', String(1 - motion.panelFade))
+      }
       if (progress.current) progress.current.style.transform = `scaleX(${timeline.progress()})`
     })
     return () => {
@@ -163,10 +200,11 @@ function App() {
   }, [lightsDown, motion, reduced])
   useEffect(() => { darkening.current?.paused(!active) }, [active, lightsDown, reduced])
 
-  return <main className="experience" onClickCapture={dismissPhotoOutsideScene} data-state={state.mode} data-opening={opening} data-focused-photo={focusedId ?? undefined}>
+  return <main ref={experience} className="experience" data-theme={themeId} data-fullscreen={fullscreen ?? undefined}
+    onClickCapture={dismissPhotoOutsideScene} data-state={state.mode} data-opening={opening} data-focused-photo={focusedId ?? undefined}>
     <div className="atmosphere" aria-hidden="true" />
     <div className="view" ref={viewRef} {...input} aria-label="可交互的立体圣诞树">
-      <Scene motion={motion} reduced={reduced} active={active} rotating={!opening && !dragging} onCamera={value => { camera.current = value }}>
+      <Scene motion={motion} theme={sceneTheme} crystal={theme.id === "ice"} reduced={reduced} active={active} rotating={!opening && !dragging} onCamera={value => { camera.current = value }}>
         <PhotoCards photos={photos} focusedId={focusedId} motion={motion} reduced={reduced} registry={registry.current}/>
       </Scene>
     </div>
@@ -174,10 +212,18 @@ function App() {
     <button className="icon-button ui-toggle" aria-label={uiVisible ? '隐藏界面' : '显示界面'}
       title={uiVisible ? '隐藏界面' : '显示界面'} aria-expanded={uiVisible} aria-controls="toolbar scene-controls"
       onClick={() => setUiVisible(value => !value)}>{uiVisible ? <EyeOff size={17}/> : <Eye size={17}/>}</button>
+    {(uiVisible || fullscreen) && <button
+      className="icon-button fullscreen-toggle"
+      title={fullscreen === 'immersive' ? '退出沉浸模式' : fullscreen ? '退出全屏' : '进入全屏'}
+      aria-label={fullscreen ? '退出全屏' : '进入全屏'} aria-pressed={!!fullscreen}
+      onClick={() => {
+        if (!fullscreen) setUiVisible(false)
+        void toggleFullscreen()
+      }}>{fullscreen ? <Minimize size={17}/> : <Maximize size={17}/>}</button>}
     <div className="topbar" id="toolbar" hidden={!uiVisible}>
       <div className="brand"><span className="mark"><TreePine size={20} strokeWidth={1.3}/></span><span>圣诞树</span></div>
       <div className="top-actions">
-        <button className="quiet settings-button" onClick={() => setSettingsOpen(true)}><Settings2 size={16}/><span>开场设置</span></button>
+        {!opening && <button className="quiet settings-button" onClick={() => setSettingsOpen(true)}><Settings2 size={16}/><span>切换主题</span></button>}
         <button className="icon-button" aria-label="打开回忆相册" onClick={() => setAlbumOpen(true)}><Images size={18}/></button>
         <button className="gold-button" disabled={!library.ready || library.busy} onClick={upload}><Plus size={17}/>{library.busy ? '正在添加…' : '添加回忆'}</button>
       </div>
@@ -187,10 +233,9 @@ function App() {
       }}/>
     </div>
     <h1 className="sr-only">圣诞树</h1>
-    {setup && <div className="intro-entry">
-      <button className="gold-button" onClick={beginIntro}><Play size={17}/>播放开场</button>
-      {uiVisible && <p>可以先在开场设置中填写收礼人。</p>}
-    </div>}
+    {(setup || handoff) && <IntroSelection selected={themeId} recipient={recipient} locked={handoff}
+      onSelect={selectTheme} onBegin={beginIntro}/>}
+    {handoff && <EnergyRelease sparks={sparks}/>}
     {(state.mode === 'INTRO_REVEAL' || !opening) && <Blessing recipient={recipient}/>}
     {uiVisible && !opening && !lightsDown && <div className="zoom-controls" role="group" aria-label="场景缩放">
       <button className="icon-button" title="放大" aria-label="放大" disabled={!interactive} onClick={() => zoom(1.16)}><ZoomIn size={17}/></button>
@@ -218,7 +263,7 @@ function App() {
     </footer>
     {uiVisible && !albumOpen && !settingsOpen && notice && <div className="toast" role="status">{notice}
       <button className="quiet" onClick={() => { library.setNotice(''); setSettingsNotice('') }} aria-label="关闭提示">×</button></div>}
-    {settingsOpen && <IntroSettings recipient={recipient} onSave={saveRecipient} onClose={() => setSettingsOpen(false)}/>}
+    {settingsOpen && <ThemeSettings selected={themeId} recipient={recipient} onApply={applyTheme} onClose={() => setSettingsOpen(false)}/>}
     {albumOpen && <Album photos={library.photos} busy={library.busy} notice={library.notice} onClose={() => setAlbumOpen(false)}
       upload={upload} save={library.save} remove={library.remove}/>}
     <span role="status" className="sr-only">{focusedId ? '照片已放大，点击页面任意位置可归位。' : ''}</span>

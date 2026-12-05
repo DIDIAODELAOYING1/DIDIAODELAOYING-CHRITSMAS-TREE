@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { Particles, spiralPoint, TAU } from './particles'
 import { Garland, Ornaments } from './decorations'
 import type { Motion } from './motion'
+import type { SceneTheme } from './themes'
 import { StarBloom } from './star-bloom'
 import { TreeStar } from './tree-star'
 
@@ -18,17 +19,19 @@ const planeVertex = /* glsl */ `
 const cometFragment = /* glsl */ `
   varying vec2 coord;
   uniform float power;
+  uniform vec3 meteorTint, glowTint;
   void main() {
     float r = length(coord);
     float a = (exp(-r * r * 61.) + .6 * exp(-r * r * 12.) + .25 * exp(-r * r * 4.))
       * (1. - smoothstep(.68, 1., r)) * power;
-    gl_FragColor = vec4(mix(vec3(1.,.65,.27), vec3(1.,.97,.82),exp(-r * r * 19.)), a);
+    gl_FragColor = vec4(mix(glowTint, meteorTint, exp(-r * r * 19.)), a);
   }
 `
 const floorFragment = /* glsl */ `
   varying vec2 coord;
   uniform float power;
   uniform float time;
+  uniform vec3 galaxyCore, galaxyEdge;
   void main() {
     float r = length(coord);
     float drift = time * .045;
@@ -37,20 +40,20 @@ const floorFragment = /* glsl */ `
     float center = exp(-r * r * 34.);
     float eddies = .73 + .15 * cos(coord.x * 19. + coord.y * 7. + drift)
       + .12 * cos(coord.x * 5. - coord.y * 13. - drift);
-    vec3 dust = mix(vec3(.46,.60,.84), vec3(1.,.66,.34), cloud);
+    vec3 dust = mix(galaxyEdge, galaxyCore, cloud);
     gl_FragColor = vec4(dust, (cloud * .10 * eddies + center * .12)
       * (1. - smoothstep(.52, 1., r)) * power);
   }
 `
 
-function CelestialLights({ motion, reduced }: { motion: Motion; reduced: boolean }) {
+function CelestialLights({ motion, theme, reduced }: { motion: Motion; theme: SceneTheme; reduced: boolean }) {
   const comet = useRef<THREE.Group>(null)
   const floorMaterial = useRef<THREE.ShaderMaterial>(null)
   const cometMaterial = useRef<THREE.ShaderMaterial>(null)
   const uniforms = useMemo(() => ({
-    comet: { power: { value: 0 } },
-    floor: { power: { value: 0 }, time: { value: 0 } },
-  }), [])
+    comet: { power: { value: 0 }, meteorTint: { value: theme.meteorColor }, glowTint: { value: theme.meteorTrailColor } },
+    floor: { power: { value: 0 }, time: { value: 0 }, galaxyCore: { value: theme.galaxyParticleColors[0] }, galaxyEdge: { value: theme.galaxyParticleColors[2] } },
+  }), [theme])
   useFrame((_, delta) => {
     const floor = floorMaterial.current?.uniforms
     if (!floor) return
@@ -66,6 +69,12 @@ function CelestialLights({ motion, reduced }: { motion: Motion; reduced: boolean
         * (1 - THREE.MathUtils.smoothstep(motion.comet, .94, 1.07))
     }
     floor.power.value = motion.base * dim
+    floor.galaxyCore.value = theme.galaxyParticleColors[0]
+    floor.galaxyEdge.value = theme.galaxyParticleColors[2]
+    if (cometMaterial.current) {
+      cometMaterial.current.uniforms.meteorTint.value = theme.meteorColor
+      cometMaterial.current.uniforms.glowTint.value = theme.meteorTrailColor
+    }
   })
   return <>
     <group ref={comet} visible={false}><Billboard>
@@ -113,8 +122,8 @@ function TreeTurntable({ motion, rotating, children }: {
   return <group ref={group}>{children}</group>
 }
 
-export function Scene({ motion, reduced, active, rotating, children, onCamera }: {
-  motion: Motion; reduced: boolean; active: boolean; rotating: boolean; children?: ReactNode; onCamera?: (camera: THREE.Camera) => void
+export function Scene({ motion, theme, crystal, reduced, active, rotating, children, onCamera }: {
+  motion: Motion; theme: SceneTheme; crystal: boolean; reduced: boolean; active: boolean; rotating: boolean; children?: ReactNode; onCamera?: (camera: THREE.Camera) => void
 }) {
   return <Canvas camera={{ position: [0,5.06,16.56], fov: 32, near: .1, far: 80 }}
     onCreated={({ camera }) => onCamera?.(camera)}
@@ -122,12 +131,12 @@ export function Scene({ motion, reduced, active, rotating, children, onCamera }:
     gl={{ alpha:true, antialias: true, powerPreference: 'high-performance' }}
     fallback={<p className="scene-fallback">此浏览器需要支持 WebGL 2 才能显示圣诞树。</p>}>
     <CameraRig motion={motion} />
-    <Particles motion={motion} reduced={reduced} decorated />
-    <CelestialLights motion={motion} reduced={reduced} />
-    <TreeStar motion={motion} reduced={reduced} />
+    <Particles motion={motion} theme={theme} reduced={reduced} decorated />
+    <CelestialLights motion={motion} theme={theme} reduced={reduced} />
+    <TreeStar motion={motion} theme={theme} reduced={reduced} />
     <TreeTurntable motion={motion} rotating={rotating && !reduced}>
-      <Garland motion={motion} reduced={reduced} />
-      <Ornaments motion={motion} reduced={reduced} />
+      <Garland motion={motion} theme={theme} reduced={reduced} />
+      <Ornaments motion={motion} theme={theme} crystal={crystal} reduced={reduced} />
       {children}
     </TreeTurntable>
     <StarBloom />
