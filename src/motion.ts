@@ -59,7 +59,7 @@ export function introTimeline(motion: Motion, send: (event: SceneEvent) => void,
   const baseAt = 1.02
   phase('INTRO_BASE', baseAt)
   timeline.to(motion, { base: 1, duration: .94, ease: 'sine.inOut' }, baseAt)
-    .to(motion, { flash: .88, duration: .15, ease: 'power2.in' }, baseAt)
+    .to(motion, { flash: 1.27, duration: .15, ease: 'power2.in' }, baseAt)
     .to(motion, { flash: 0, duration: .78, ease: 'power3.out' }, baseAt + .25)
 
   const pullbackAt = baseAt + 1.08

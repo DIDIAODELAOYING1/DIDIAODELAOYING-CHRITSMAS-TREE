@@ -180,7 +180,7 @@ export function TreeStar({ motion, theme, reduced }: { motion: Motion; theme: Sc
     const power = (motion.star * breath + motion.flash * 1.04) * dim
     if (group.current) {
       group.current.position.y = THREE.MathUtils.lerp(motion.starY, .2 + TREE_HEIGHT / 2, motion.spread)
-      group.current.scale.setScalar(THREE.MathUtils.lerp(.44, .84, motion.preview) * (1 + motion.flash * .10))
+      group.current.scale.setScalar(THREE.MathUtils.lerp(.44, .84, motion.preview) * (1 + Math.min(1, motion.flash) * .10))
     }
     if (star.current) {
       star.current.uniforms.power.value = power

@@ -269,6 +269,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
   background: radial-gradient(ellipse at 50% var(--flash-y, 39%), #fff8e49c,
     color-mix(in srgb, var(--theme-glow) 30%, transparent) 32%, transparent 74%);
 }
+[data-state="INTRO_BASE"] .exposure {
+  background: radial-gradient(ellipse at 50% var(--flash-y, 39%), #fffbe7e8,
+    #fff0c879 14%, color-mix(in srgb, var(--theme-glow) 37%, transparent) 37%, transparent 78%);
+}
 .gold-button {
   color: #12121a;
   border-color: color-mix(in srgb, white 32%, var(--gold));
