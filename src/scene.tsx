@@ -1,0 +1,135 @@
+import { Billboard } from '@react-three/drei'
+import { Canvas, useFrame } from '@react-three/fiber'
+import { useMemo, useRef, type ReactNode } from 'react'
+import * as THREE from 'three'
+import { Particles, spiralPoint, TAU } from './particles'
+import { Garland, Ornaments } from './decorations'
+import type { Motion } from './motion'
+import { StarBloom } from './star-bloom'
+import { TreeStar } from './tree-star'
+
+const planeVertex = /* glsl */ `
+  varying vec2 coord;
+  void main() {
+    coord = uv * 2. - 1.;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+  }
+`
+const cometFragment = /* glsl */ `
+  varying vec2 coord;
+  uniform float power;
+  void main() {
+    float r = length(coord);
+    float a = (exp(-r * r * 61.) + .6 * exp(-r * r * 12.) + .25 * exp(-r * r * 4.))
+      * (1. - smoothstep(.68, 1., r)) * power;
+    gl_FragColor = vec4(mix(vec3(1.,.65,.27), vec3(1.,.97,.82),exp(-r * r * 19.)), a);
+  }
+`
+const floorFragment = /* glsl */ `
+  varying vec2 coord;
+  uniform float power;
+  uniform float time;
+  void main() {
+    float r = length(coord);
+    float drift = time * .045;
+    vec2 p = coord + vec2(sin(drift), cos(drift)) * .04;
+    float cloud = exp(-dot(p * vec2(.92,1.3), p * vec2(.92,1.3)) * 5.5);
+    float center = exp(-r * r * 34.);
+    float eddies = .73 + .15 * cos(coord.x * 19. + coord.y * 7. + drift)
+      + .12 * cos(coord.x * 5. - coord.y * 13. - drift);
+    vec3 dust = mix(vec3(.46,.60,.84), vec3(1.,.66,.34), cloud);
+    gl_FragColor = vec4(dust, (cloud * .10 * eddies + center * .12)
+      * (1. - smoothstep(.52, 1., r)) * power);
+  }
+`
+
+function CelestialLights({ motion, reduced }: { motion: Motion; reduced: boolean }) {
+  const comet = useRef<THREE.Group>(null)
+  const floorMaterial = useRef<THREE.ShaderMaterial>(null)
+  const cometMaterial = useRef<THREE.ShaderMaterial>(null)
+  const uniforms = useMemo(() => ({
+    comet: { power: { value: 0 } },
+    floor: { power: { value: 0 }, time: { value: 0 } },
+  }), [])
+  useFrame((_, delta) => {
+    const floor = floorMaterial.current?.uniforms
+    if (!floor) return
+    floor.time.value += reduced ? 0 : Math.min(delta, .05)
+    const dim = 1 - motion.playback * .64
+    const h = THREE.MathUtils.clamp(motion.comet, 0, 1)
+    if (comet.current) {
+      comet.current.visible = motion.spiral > .003
+      if (comet.current.visible) comet.current.position.copy(spiralPoint(h))
+    }
+    if (cometMaterial.current) {
+      cometMaterial.current.uniforms.power.value = motion.spiral
+        * (1 - THREE.MathUtils.smoothstep(motion.comet, .94, 1.07))
+    }
+    floor.power.value = motion.base * dim
+  })
+  return <>
+    <group ref={comet} visible={false}><Billboard>
+      <mesh><planeGeometry args={[.88,.88]} />
+        <shaderMaterial ref={cometMaterial} uniforms={uniforms.comet} vertexShader={planeVertex} fragmentShader={cometFragment}
+          transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+      </mesh>
+    </Billboard></group>
+    <mesh rotation-x={-Math.PI / 2} position-y={-.045}>
+      <planeGeometry args={[10.6,10.6]} />
+      <shaderMaterial ref={floorMaterial} uniforms={uniforms.floor} vertexShader={planeVertex} fragmentShader={floorFragment}
+        transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+    </mesh>
+  </>
+}
+
+function CameraRig({ motion }: { motion: Motion }) {
+  const look = useMemo(() => new THREE.Vector3(0, 3.31, 0), [])
+  useFrame(({ camera, size }, dt) => {
+    const aspect = size.width / Math.max(size.height, 1)
+    const height = Math.max(9.55, 5.35 / aspect)
+    const distance = height / (2 * Math.tan(THREE.MathUtils.degToRad(16)) * motion.zoom)
+    const angle = .105 + motion.elevation
+    const radius = distance * Math.cos(angle)
+    const x = radius * Math.sin(motion.azimuth)
+    const z = radius * Math.cos(motion.azimuth)
+    const y = look.y + distance * Math.sin(angle)
+    const delta = Math.min(dt, .08)
+    camera.position.x = THREE.MathUtils.damp(camera.position.x, x, 14, delta)
+    camera.position.y = THREE.MathUtils.damp(camera.position.y, y, 14, delta)
+    camera.position.z = THREE.MathUtils.damp(camera.position.z, z, 14, delta)
+    camera.lookAt(look)
+  }, -2)
+  return null
+}
+
+function TreeTurntable({ motion, rotating, children }: {
+  motion: Motion; rotating: boolean; children: ReactNode
+}) {
+  const group = useRef<THREE.Group>(null)
+  useFrame((_, delta) => {
+    if (rotating) motion.spin = (motion.spin + Math.min(delta, .05) * .137) % TAU
+    if (group.current) group.current.rotation.y = motion.spin
+  }, -1)
+  return <group ref={group}>{children}</group>
+}
+
+export function Scene({ motion, low, reduced, active, rotating, children, onCamera }: {
+  motion: Motion; low: boolean; reduced: boolean; active: boolean; rotating: boolean; children?: ReactNode; onCamera?: (camera: THREE.Camera) => void
+}) {
+  return <Canvas camera={{ position: [0,5.06,16.56], fov: 32, near: .1, far: 80 }}
+    onCreated={({ camera }) => onCamera?.(camera)}
+    dpr={low ? [1, 1.24] : [1, 1.65]} frameloop={active ? 'always' : 'never'} flat
+    gl={{ alpha:true, antialias: !low, powerPreference: 'high-performance' }}
+    fallback={<p className="scene-fallback">此浏览器需要支持 WebGL 2 才能显示圣诞树。</p>}>
+    <CameraRig motion={motion} />
+    <Particles motion={motion} low={low} reduced={reduced} decorated />
+    <CelestialLights motion={motion} reduced={reduced} />
+    <TreeStar motion={motion} low={low} reduced={reduced} />
+    <TreeTurntable motion={motion} rotating={rotating && !reduced}>
+      <Garland motion={motion} low={low} reduced={reduced} />
+      <Ornaments motion={motion} low={low} reduced={reduced} />
+      {children}
+    </TreeTurntable>
+    <StarBloom low={low} />
+  </Canvas>
+}
