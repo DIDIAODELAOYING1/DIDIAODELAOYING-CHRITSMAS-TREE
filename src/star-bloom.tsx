@@ -24,7 +24,7 @@ const fragment = /* glsl */ `
   }
 `
 
-export function StarBloom({ low }: { low: boolean }) {
+export function StarBloom() {
   const gl = useThree(state => state.gl)
   const width = useThree(state => state.size.width)
   const height = useThree(state => state.size.height)
@@ -45,12 +45,12 @@ export function StarBloom({ low }: { low: boolean }) {
 
   useEffect(() => {
     if (!resources || !width || !height) return
-    const scale = Math.min(low ? .65 : .88, (low ? 610 : 1050) / Math.max(width, height))
+    const scale = Math.min(.88, 1050 / Math.max(width, height))
     const w = Math.max(1, Math.round(width * scale))
     const h = Math.max(1, Math.round(height * scale))
     resources.source.setSize(w, h)
     resources.pass.setSize(w, h)
-  }, [resources, width, height, low])
+  }, [resources, width, height])
 
   useEffect(() => () => {
     if (!resources) return

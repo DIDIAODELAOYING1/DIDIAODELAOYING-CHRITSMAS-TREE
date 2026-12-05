@@ -5,10 +5,10 @@ type SavedMemory = Metadata & { id: string; created: number; image: Blob }
 export type Memory = Metadata & { id: string; url: string; example?: boolean }
 
 export const examples: Memory[] = [
-  { id: 'example-cabin', title: '雪中的小屋', date: '', note: '', url: '/memories/cabin.webp', example: true },
-  { id: 'example-cocoa', title: '暖暖的热可可', date: '', note: '', url: '/memories/cocoa.webp', example: true },
-  { id: 'example-market', title: '十二月的灯火', date: '', note: '', url: '/memories/market.webp', example: true },
-  { id: 'example-forest', title: '寂静的树林', date: '', note: '', url: '/memories/forest.webp', example: true },
+  { id: 'example-cabin', title: '雪中的小屋', date: '', note: '', url: `${import.meta.env.BASE_URL}memories/cabin.webp`, example: true },
+  { id: 'example-cocoa', title: '暖暖的热可可', date: '', note: '', url: `${import.meta.env.BASE_URL}memories/cocoa.webp`, example: true },
+  { id: 'example-market', title: '十二月的灯火', date: '', note: '', url: `${import.meta.env.BASE_URL}memories/market.webp`, example: true },
+  { id: 'example-forest', title: '寂静的树林', date: '', note: '', url: `${import.meta.env.BASE_URL}memories/forest.webp`, example: true },
 ]
 
 let database: Promise<IDBDatabase> | undefined

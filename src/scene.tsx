@@ -113,23 +113,23 @@ function TreeTurntable({ motion, rotating, children }: {
   return <group ref={group}>{children}</group>
 }
 
-export function Scene({ motion, low, reduced, active, rotating, children, onCamera }: {
-  motion: Motion; low: boolean; reduced: boolean; active: boolean; rotating: boolean; children?: ReactNode; onCamera?: (camera: THREE.Camera) => void
+export function Scene({ motion, reduced, active, rotating, children, onCamera }: {
+  motion: Motion; reduced: boolean; active: boolean; rotating: boolean; children?: ReactNode; onCamera?: (camera: THREE.Camera) => void
 }) {
   return <Canvas camera={{ position: [0,5.06,16.56], fov: 32, near: .1, far: 80 }}
     onCreated={({ camera }) => onCamera?.(camera)}
-    dpr={low ? [1, 1.24] : [1, 1.65]} frameloop={active ? 'always' : 'never'} flat
-    gl={{ alpha:true, antialias: !low, powerPreference: 'high-performance' }}
+    dpr={[1, 1.65]} frameloop={active ? 'always' : 'never'} flat
+    gl={{ alpha:true, antialias: true, powerPreference: 'high-performance' }}
     fallback={<p className="scene-fallback">此浏览器需要支持 WebGL 2 才能显示圣诞树。</p>}>
     <CameraRig motion={motion} />
-    <Particles motion={motion} low={low} reduced={reduced} decorated />
+    <Particles motion={motion} reduced={reduced} decorated />
     <CelestialLights motion={motion} reduced={reduced} />
-    <TreeStar motion={motion} low={low} reduced={reduced} />
+    <TreeStar motion={motion} reduced={reduced} />
     <TreeTurntable motion={motion} rotating={rotating && !reduced}>
-      <Garland motion={motion} low={low} reduced={reduced} />
-      <Ornaments motion={motion} low={low} reduced={reduced} />
+      <Garland motion={motion} reduced={reduced} />
+      <Ornaments motion={motion} reduced={reduced} />
       {children}
     </TreeTurntable>
-    <StarBloom low={low} />
+    <StarBloom />
   </Canvas>
 }

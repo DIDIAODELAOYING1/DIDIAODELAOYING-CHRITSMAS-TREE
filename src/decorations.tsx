@@ -28,7 +28,7 @@ const ribbonFragment = /* glsl */ `
   }
 `
 
-export function Garland({ motion, reduced, low }: { motion: Motion; reduced: boolean; low: boolean }) {
+export function Garland({ motion, reduced }: { motion: Motion; reduced: boolean }) {
   const ribbon = useRef<THREE.Group>(null)
   const materialA = useRef<THREE.ShaderMaterial>(null)
   const materialB = useRef<THREE.ShaderMaterial>(null)
@@ -37,8 +37,8 @@ export function Garland({ motion, reduced, low }: { motion: Motion; reduced: boo
     { radius: .031, strength: .21, softness: .56, ref: materialB },
   ].map(layer => {
     const path = new THREE.CatmullRomCurve3(Array.from({length: 151}, (_, i) => spiralPoint(i / 150)))
-    return { ...layer, geometry: new THREE.TubeGeometry(path, low ? 280 : 480, layer.radius, 5, false) }
-  }), [low])
+    return { ...layer, geometry: new THREE.TubeGeometry(path, 480, layer.radius, 5, false) }
+  }), [])
   useEffect(() => () => layers.forEach(layer => layer.geometry.dispose()), [layers])
   const time = useRef(0)
   useFrame((_, delta) => {
@@ -61,14 +61,14 @@ export function Garland({ motion, reduced, low }: { motion: Motion; reduced: boo
   </group>
 }
 
-export function Ornaments({ motion, low, reduced }: { motion: Motion; low: boolean; reduced: boolean }) {
+export function Ornaments({ motion, reduced }: { motion: Motion; reduced: boolean }) {
   const balls = useRef<THREE.InstancedMesh>(null)
   const caps = useRef<THREE.InstancedMesh>(null)
   const time = useRef(0)
   const staging = useMemo(() => new THREE.Object3D(), [])
   const ornaments = useMemo(() => {
     const random = randomSequence(4175)
-    return Array.from({length: low ? 31 : 52}, (_, index) => {
+    return Array.from({length: 52}, (_, index) => {
       const angle = index * 2.39996 + random() * .65
       const h = .06 + random() * .81
       const radius = treeRadius(h) * (.86 + random() * .12)
@@ -79,7 +79,7 @@ export function Ornaments({ motion, low, reduced }: { motion: Motion; low: boole
         color: new THREE.Color(['#9e2539', '#d79339', '#f9e6bd', '#b0333b', '#f2c779'][index % 5]),
       }
     })
-  }, [low])
+  }, [])
   useFrame((_, delta) => {
     if (!balls.current || !caps.current) return
     time.current += reduced ? 0 : Math.min(delta,.05)
@@ -112,7 +112,7 @@ export function Ornaments({ motion, low, reduced }: { motion: Motion; low: boole
     <directionalLight position={[-3,6,4]} color="#ffe0a8" intensity={2.0} />
     <directionalLight position={[4,2,-3]} color="#8baed7" intensity={.9} />
     <instancedMesh ref={balls} args={[undefined, undefined, ornaments.length]} frustumCulled={false} visible={false}>
-      <sphereGeometry args={[1,low ? 12 : 20,low ? 8 : 13]} />
+      <sphereGeometry args={[1,20,13]} />
       <meshPhongMaterial shininess={93} specular="#fff5d4" />
     </instancedMesh>
     <instancedMesh ref={caps} args={[undefined, undefined, ornaments.length]} frustumCulled={false} visible={false}>

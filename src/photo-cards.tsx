@@ -22,7 +22,7 @@ function photoSlot(index: number, count: number) {
 }
 
 function useFramedPhoto(url: string | null, detail = false) {
-  const [texture, setTexture] = useState<{ url: string; image: THREE.CanvasTexture } | null>(null)
+  const [texture, setTexture] = useState<{ url: string; image: THREE.CanvasTexture; aspect: number } | null>(null)
   useEffect(() => {
     if (!url) {
       setTexture(null)
@@ -33,49 +33,39 @@ function useFramedPhoto(url: string | null, detail = false) {
     const image = new Image()
     image.onload = () => {
       if (!live) return
+      const scale = (detail ? 1024 : 320) / Math.max(image.naturalWidth, image.naturalHeight)
+      const width = Math.max(1, Math.round(image.naturalWidth * scale))
+      const height = Math.max(1, Math.round(image.naturalHeight * scale))
+      const border = Math.max(2, Math.round(Math.min(width, height) * .052))
       const canvas = document.createElement('canvas')
-      const scale = detail ? 3 : 1
-      canvas.width = 256 * scale
-      canvas.height = 296 * scale
+      canvas.width = width + border * 2
+      canvas.height = height + border * 2
       const ctx = canvas.getContext('2d')
       if (!ctx) return
-      ctx.scale(scale, scale)
-      const gilding = ctx.createLinearGradient(0, 0, 256, 296)
+      const gilding = ctx.createLinearGradient(0, 0, canvas.width, canvas.height)
       gilding.addColorStop(0, '#f9e7bb')
       gilding.addColorStop(.34, '#b88e50')
       gilding.addColorStop(.70, '#6e4c29')
       gilding.addColorStop(1, '#dfbd7c')
       ctx.fillStyle = gilding
-      ctx.fillRect(0, 0, 256, 296)
-      ctx.strokeStyle = '#fff0cb'
-      ctx.lineWidth = 3
-      ctx.strokeRect(2, 2, 252, 292)
-      ctx.strokeStyle = '#493119'
-      ctx.lineWidth = 2
-      ctx.strokeRect(8, 8, 240, 280)
-      ctx.strokeStyle = '#efd399'
-      ctx.strokeRect(11, 11, 234, 274)
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
 
-      const photoWidth = 226
-      const photoHeight = 266
-      ctx.fillStyle = '#23170f'
-      ctx.fillRect(13, 13, 230, 270)
-      if (detail) {
-        const ratio = Math.min(photoWidth / image.naturalWidth, photoHeight / image.naturalHeight)
-        const width = image.naturalWidth * ratio
-        const height = image.naturalHeight * ratio
-        ctx.drawImage(image, (256 - width) / 2, (296 - height) / 2, width, height)
-      } else {
-        const ratio = Math.max(photoWidth / image.naturalWidth, photoHeight / image.naturalHeight)
-        const width = photoWidth / ratio
-        const height = photoHeight / ratio
-        ctx.drawImage(image, (image.naturalWidth - width) / 2, (image.naturalHeight - height) / 2,
-          width, height, 15, 15, photoWidth, photoHeight)
+      const bevels = [
+        { offset: .14, color: '#fff0cb', width: .20 },
+        { offset: .53, color: '#493119', width: .13 },
+        { offset: .76, color: '#efd399', width: .13 },
+      ]
+      for (const bevel of bevels) {
+        const edge = border * bevel.offset
+        ctx.strokeStyle = bevel.color
+        ctx.lineWidth = Math.max(.6, border * bevel.width)
+        ctx.strokeRect(edge, edge, canvas.width - edge * 2, canvas.height - edge * 2)
       }
+      ctx.drawImage(image, border, border, width, height)
       current = new THREE.CanvasTexture(canvas)
       current.colorSpace = THREE.SRGBColorSpace
       current.anisotropy = 4
-      setTexture({ url, image: current })
+      setTexture({ url, image: current, aspect: canvas.width / canvas.height })
     }
     image.src = url
     return () => {
@@ -84,7 +74,7 @@ function useFramedPhoto(url: string | null, detail = false) {
       current?.dispose()
     }
   }, [url, detail])
-  return texture?.url === url ? texture.image : null
+  return texture?.url === url ? texture : null
 }
 
 function PhotoCard({ photo, index, count, motion, focused, reduced, registry }: {
@@ -131,7 +121,7 @@ function PhotoCard({ photo, index, count, motion, focused, reduced, registry }: 
 
     card.position.set(Math.cos(angle) * radius, y + drift * (.04 + motion.spread * .17),
       Math.sin(angle) * radius)
-    const aspect = 256 / 296
+    const aspect = texture?.aspect ?? 1
     const depth = 5.65
     const viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov / 2)) * depth
     const focusWidth = viewHeight * Math.min(.64 * aspect, .74 * viewport.width / Math.max(viewport.height, 1))
@@ -148,14 +138,15 @@ function PhotoCard({ photo, index, count, motion, focused, reduced, registry }: 
     card.rotateY((Math.cos(index * TAU * .382) * .20 + turn * arriving * 1.02) * (1 - amount) + turn * arc * .39)
     const rotation = tilt + Math.sin(t * .91 + index) * .037 + motion.spread * Math.sin(index + 1) * .18 + turn * arriving * .41
     card.rotateZ(rotation * (1 - amount) + turn * arc * .17)
-    const normalWidth = Math.max(.235, .49 * Math.min(1, Math.sqrt(11 / count))) * (1 - arriving * .46)
+    const normalWidth = Math.max(.235, .53 * Math.min(1, Math.sqrt(11 / count))) * Math.min(1, aspect)
+      * (1 - arriving * .46)
     const width = THREE.MathUtils.lerp(normalWidth, focusWidth, amount)
     card.renderOrder = amount > .05 ? 9 : 4
     card.scale.set(width, width / aspect, 1)
   })
   return <mesh ref={mesh} name={photo.id} visible={false} renderOrder={4}>
     <planeGeometry args={[1,1]}/>
-    <meshBasicMaterial map={texture} transparent opacity={0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide}/>
+    <meshBasicMaterial map={texture?.image ?? null} transparent opacity={0} depthWrite={false} toneMapped={false} side={THREE.DoubleSide}/>
   </mesh>
 }
 export function PhotoCards({ photos, motion, focusedId, reduced, registry }: {

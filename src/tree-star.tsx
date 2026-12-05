@@ -111,7 +111,7 @@ const dustFragment = /* glsl */ `
   }
 `
 
-export function TreeStar({ motion, reduced, low }: { motion: Motion; reduced: boolean; low: boolean }) {
+export function TreeStar({ motion, reduced }: { motion: Motion; reduced: boolean }) {
   const group = useRef<THREE.Group>(null)
   const emitter = useRef<THREE.Mesh>(null)
   const star = useRef<THREE.ShaderMaterial>(null)
@@ -127,8 +127,8 @@ export function TreeStar({ motion, reduced, low }: { motion: Motion; reduced: bo
     const random = randomSequence(19382)
     const positions: number[] = []
     const tails: number[] = []
-    const grains = low ? 60 : 118
-    const samples = low ? 2 : 3
+    const grains = 118
+    const samples = 3
     for (let particle = 0; particle < grains; particle++) {
       const angle = random() * TAU
       const radius = .56 + random() * 1.53
@@ -142,7 +142,7 @@ export function TreeStar({ motion, reduced, low }: { motion: Motion; reduced: bo
     result.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
     result.setAttribute('tail', new THREE.Float32BufferAttribute(tails, 1))
     return result
-  }, [low])
+  }, [])
 
   useEffect(() => {
     emitter.current?.layers.enable(STAR_BLOOM_LAYER)

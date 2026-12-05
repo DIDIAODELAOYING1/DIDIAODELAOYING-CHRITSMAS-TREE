@@ -19,7 +19,7 @@ function App() {
   const motion = useMemo(() => ({ ...createMotion(), ...openingPreview }), [])
   const [state, send] = useReducer(transition, { mode: 'INTRO_SETUP' } satisfies SceneState)
   const [uiVisible, setUiVisible] = useState(false)
-  const low = useMedia('(max-width: 720px), (pointer: coarse)')
+  const compact = useMedia('(max-width: 720px), (pointer: coarse)')
   const reduced = useMedia('(prefers-reduced-motion: reduce)')
   const active = useActivePage()
   const library = useMemoryLibrary()
@@ -96,7 +96,7 @@ function App() {
   }
 
   function zoom(factor: number) {
-    motion.zoom = MathUtils.clamp(motion.zoom * factor, .70, low ? 1.32 : 1.46)
+    motion.zoom = MathUtils.clamp(motion.zoom * factor, .70, compact ? 1.32 : 1.46)
   }
   const input = useSceneInput({
     enabled: active && (interactive || dragging) && !albumOpen && !settingsOpen, viewRef, camera, cards: registry.current,
@@ -163,10 +163,10 @@ function App() {
   }, [lightsDown, motion, reduced])
   useEffect(() => { darkening.current?.paused(!active) }, [active, lightsDown, reduced])
 
-  return <main className="experience" onClickCapture={dismissPhotoOutsideScene} data-state={state.mode} data-opening={opening} data-focused-photo={focusedId ?? undefined} data-quality={low ? 'low' : 'high'}>
+  return <main className="experience" onClickCapture={dismissPhotoOutsideScene} data-state={state.mode} data-opening={opening} data-focused-photo={focusedId ?? undefined}>
     <div className="atmosphere" aria-hidden="true" />
     <div className="view" ref={viewRef} {...input} aria-label="可交互的立体圣诞树">
-      <Scene motion={motion} low={low} reduced={reduced} active={active} rotating={!opening && !dragging} onCamera={value => { camera.current = value }}>
+      <Scene motion={motion} reduced={reduced} active={active} rotating={!opening && !dragging} onCamera={value => { camera.current = value }}>
         <PhotoCards photos={photos} focusedId={focusedId} motion={motion} reduced={reduced} registry={registry.current}/>
       </Scene>
     </div>

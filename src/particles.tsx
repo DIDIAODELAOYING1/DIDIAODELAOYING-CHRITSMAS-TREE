@@ -109,7 +109,7 @@ export function spiralPoint(height: number) {
 }
 
 type RGB = [number, number, number]
-function particlesGeometry(low: boolean, decorated: boolean) {
+function particlesGeometry(decorated: boolean) {
   const random = randomSequence(31955)
   const points: number[] = [], origins: number[] = [], bursts: number[] = []
   const colors: number[] = [], data: number[] = []
@@ -136,7 +136,7 @@ function particlesGeometry(low: boolean, decorated: boolean) {
   }
   const green: RGB[] = [[.095,.40,.27], [.14,.48,.32], [.22,.60,.43], [.12,.31,.27], [.36,.57,.36]]
   const gold: RGB[] = [[1,.75,.37], [1,.86,.60], [1,.97,.87], [.67,.84,1]]
-  for (let i = 0; i < (low ? 8200 : 21100); i++) {
+  for (let i = 0; i < 21100; i++) {
     const h = Math.pow(random(), 1.28)
     const a = random() * TAU
     const tier = (1 - (h * 10.5) % 1) ** 1.8
@@ -148,19 +148,19 @@ function particlesGeometry(low: boolean, decorated: boolean) {
     const size = bright > .993 ? 4.25 + random() * 3.4 : 1.55 + random() * 2.32
     add(p, 0, size, rgb, h, disk(.12 + 3.93 * Math.pow(random(), 1.12), h, i % 4), burst(a, h))
   }
-  for (let i = 0; i < (low ? 2200 : 5400); i++) {
+  for (let i = 0; i < 5400; i++) {
     const h = Math.pow(random(), 1.23)
     const p = disk(.09 + 4.46 * h, h, i % 4)
     const color: RGB = i % 11 < 7 ? [1,.73,.40] : i % 11 < 9 ? [.56,.80,1] : [1,.93,.78]
     add(p, 1, random() > .989 ? 6 : 1.25 + random() * 1.9, color, h)
   }
-  for (let i = 0; i < (low ? 480 : 1080); i++) {
+  for (let i = 0; i < 1080; i++) {
     const seed = random()
     const color: RGB = i % 3 === 0 ? [1,.81,.55] : [.58,.78,1]
     add([(random() - .5) * 35, (random() - .42) * 18, -3 - random() * 14], 2,
       seed > .998 ? 26 : seed > .98 ? 8 : 1.2 + seed * 4.25, color)
   }
-  for (let i = 0; i < (low ? 260 : 560); i++) {
+  for (let i = 0; i < 560; i++) {
     const h = random()
     const p = spiralPoint(h)
     const noise = [(random() - .5) * 2.3, (random() - .5) * .7, (random() - .5) * 2.3]
@@ -168,7 +168,7 @@ function particlesGeometry(low: boolean, decorated: boolean) {
     add(p.toArray(), 4, 2 + random() * 8, i % 2 ? [1,.87,.58] : [1,.72,.36], h, noise)
   }
   if (decorated) {
-    for (let i = 0; i < (low ? 610 : 1370); i++) {
+    for (let i = 0; i < 1370; i++) {
       const depth = random()
       const near = depth > .88
       const z = near ? 4.7 + random() * 4.8 : -10.5 + depth * 17
@@ -177,15 +177,15 @@ function particlesGeometry(low: boolean, decorated: boolean) {
       add([(random() - .5) * (near ? 16 : 30), random() * 12, z], 3,
         size, i % 5 === 0 ? [.93,.94,1] : [.72,.84,1], depth)
     }
-    for (let i = 0; i < (low ? 300 : 590); i++) {
+    for (let i = 0; i < 590; i++) {
       const h = .018 + Math.pow(random(), 1.38) * .95
       const a = random() * TAU
       const r = treeRadius(h) * (.78 + random() * .20)
       const p = [Math.cos(a) * r, .17 + TREE_HEIGHT * h, Math.sin(a) * r]
       add(p, 5, 3.8 + Math.pow(random(), 3) * 15, gold[i % 7 === 0 ? 2 : i % 2], h, p, burst(a, h))
     }
-    for (let i = 0; i < (low ? 600 : 1250); i++) {
-      const h = i / (low ? 600 : 1250)
+    for (let i = 0; i < 1250; i++) {
+      const h = i / 1250
       const p = spiralPoint(h).toArray()
       add(p, 6, 1.9 + Math.pow(random(), 4) * 6.7, gold[i % 3], h, p, burst(h * 20, h))
     }
@@ -199,10 +199,10 @@ function particlesGeometry(low: boolean, decorated: boolean) {
   return geometry
 }
 
-export function Particles({ motion, low, reduced, decorated }: {
-  motion: Motion; low: boolean; reduced: boolean; decorated: boolean
+export function Particles({ motion, reduced, decorated }: {
+  motion: Motion; reduced: boolean; decorated: boolean
 }) {
-  const geometry = useMemo(() => particlesGeometry(low, decorated), [low, decorated])
+  const geometry = useMemo(() => particlesGeometry(decorated), [decorated])
   const material = useRef<THREE.ShaderMaterial>(null)
   const initialUniforms = useMemo(() => ({
     time: { value: 0 }, base: { value: 0 }, formation: { value: 0 },
