@@ -139,6 +139,7 @@ export function TreeStar({ motion, theme, reduced }: { motion: Motion; theme: Sc
   const air = useRef<THREE.ShaderMaterial>(null)
   const dust = useRef<THREE.ShaderMaterial>(null)
   const time = useRef(0)
+  const rotationTime = useRef(0)
   const uniforms = useMemo(() => ({
     star: { power: { value: 0 }, ignition: { value: 0 }, flash: { value: 0 }, bodyTint: { value: theme.starColor }, glowTint: { value: theme.starGlowColor } },
     air: { power: { value: 0 }, flash: { value: 0 }, ignition: { value: 0 }, tint: { value: theme.starGlowColor } },
@@ -171,13 +172,15 @@ export function TreeStar({ motion, theme, reduced }: { motion: Motion; theme: Sc
   useEffect(() => () => { geometry.dispose(); shape.dispose() }, [geometry, shape])
 
   useFrame(({ gl }, delta) => {
-    time.current += reduced ? 0 : Math.min(delta, .05)
+    const elapsed = reduced ? 0 : Math.min(delta, .05)
+    time.current += elapsed
+    if (!motion.holdStar) rotationTime.current += elapsed
     const breath = reduced ? 1 : 1 + Math.sin(time.current * .93) * .105
     const dim = (1 - motion.playback * .39) * (1 - motion.spread * .13)
     const power = (motion.star * breath + motion.flash * 1.04) * dim
     if (group.current) {
       group.current.position.y = THREE.MathUtils.lerp(motion.starY, .2 + TREE_HEIGHT / 2, motion.spread)
-      group.current.scale.setScalar(THREE.MathUtils.lerp(.44, 1.20, motion.preview) * (1 + motion.flash * .10))
+      group.current.scale.setScalar(THREE.MathUtils.lerp(.44, .84, motion.preview) * (1 + motion.flash * .10))
     }
     if (star.current) {
       star.current.uniforms.power.value = power
@@ -187,9 +190,9 @@ export function TreeStar({ motion, theme, reduced }: { motion: Motion; theme: Sc
       star.current.uniforms.glowTint.value = theme.starGlowColor
     }
     if (emitter.current) {
-      emitter.current.rotation.y = reduced ? .22 : Math.sin(time.current * .67) * (.28 + motion.preview * .19)
+      emitter.current.rotation.y = reduced ? .22 : Math.sin(rotationTime.current * .67) * (.28 + motion.preview * .19)
       emitter.current.rotation.x = -.13
-      emitter.current.rotation.z = reduced ? 0 : Math.sin(time.current * .54) * .042
+      emitter.current.rotation.z = reduced ? 0 : Math.sin(rotationTime.current * .54) * .042
     }
     if (air.current) {
       air.current.uniforms.power.value = power

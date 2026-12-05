@@ -41,6 +41,7 @@ function App() {
   const viewRef = useRef<HTMLDivElement>(null)
   const uploadInput = useRef<HTMLInputElement>(null)
   const flash = useRef<HTMLDivElement>(null)
+  const starOnScreen = useMemo(() => new Vector3(), [])
   const progress = useRef<HTMLDivElement>(null)
   const intro = useRef<ReturnType<typeof introTimeline>>(null)
   const scattering = useRef<gsap.core.Timeline>(null)
@@ -72,7 +73,7 @@ function App() {
     if (!setup || launchLocked.current) return
     launchLocked.current = true
     const bounds = viewRef.current?.getBoundingClientRect()
-    const projected = camera.current ? new Vector3(0, motion.starY, 0).project(camera.current) : null
+    const projected = camera.current ? starOnScreen.set(0, motion.starY, 0).project(camera.current) : null
     if (bounds && projected && !reduced) {
       const x = bounds.left + (projected.x + 1) * bounds.width / 2
       const y = bounds.top + (1 - projected.y) * bounds.height / 2
@@ -167,8 +168,11 @@ function App() {
     timeline.eventCallback('onUpdate', () => {
       if (flash.current) {
         flash.current.style.opacity = String(motion.flash * .66)
-        const height = MathUtils.lerp(72, 24, MathUtils.clamp(motion.starY / 5.61, 0, 1))
-        flash.current.style.setProperty('--flash-y', height + '%')
+        if (motion.flash > 0 && camera.current && viewRef.current) {
+          starOnScreen.set(0, motion.starY, 0).project(camera.current)
+          const height = (1 - starOnScreen.y) * viewRef.current.clientHeight / 2
+          flash.current.style.setProperty('--flash-y', height + 'px')
+        }
       }
       if (motion.panelFade < 1 || experience.current?.style.getPropertyValue('--setup-opacity') !== '0') {
         experience.current?.style.setProperty('--setup-opacity', String(1 - motion.panelFade))
@@ -179,7 +183,7 @@ function App() {
       timeline.kill()
       intro.current = null
     }
-  }, [motion, setup])
+  }, [motion, setup, starOnScreen])
   useEffect(() => {
     if (opening && !setup) intro.current?.paused(!active || settingsOpen || albumOpen)
   }, [opening, setup, active, settingsOpen, albumOpen])
@@ -204,7 +208,8 @@ function App() {
     onClickCapture={dismissPhotoOutsideScene} data-state={state.mode} data-opening={opening} data-focused-photo={focusedId ?? undefined}>
     <div className="atmosphere" aria-hidden="true" />
     <div className="view" ref={viewRef} {...input} aria-label="可交互的立体圣诞树">
-      <Scene motion={motion} theme={sceneTheme} crystal={theme.id === "ice"} reduced={reduced} active={active} rotating={!opening && !dragging} onCamera={value => { camera.current = value }}>
+      <Scene motion={motion} theme={sceneTheme} crystal={theme.id === "ice"} reduced={reduced} active={active}
+        opening={opening} rotating={!opening && !dragging} onCamera={value => { camera.current = value }}>
         <PhotoCards photos={photos} focusedId={focusedId} motion={motion} reduced={reduced} registry={registry.current}/>
       </Scene>
     </div>

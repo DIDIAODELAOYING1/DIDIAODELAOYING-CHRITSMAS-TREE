@@ -4,7 +4,7 @@ import { useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { Particles, spiralPoint, TAU } from './particles'
 import { Garland, Ornaments } from './decorations'
-import type { Motion } from './motion'
+import { GALAXY_HEIGHT, type Motion } from './motion'
 import type { SceneTheme } from './themes'
 import { StarBloom } from './star-bloom'
 import { TreeStar } from './tree-star'
@@ -83,7 +83,7 @@ function CelestialLights({ motion, theme, reduced }: { motion: Motion; theme: Sc
           transparent depthWrite={false} blending={THREE.AdditiveBlending} />
       </mesh>
     </Billboard></group>
-    <mesh rotation-x={-Math.PI / 2} position-y={-.045}>
+    <mesh rotation-x={-Math.PI / 2} position-y={GALAXY_HEIGHT - .08}>
       <planeGeometry args={[10.6,10.6]} />
       <shaderMaterial ref={floorMaterial} uniforms={uniforms.floor} vertexShader={planeVertex} fragmentShader={floorFragment}
         transparent depthWrite={false} blending={THREE.AdditiveBlending} />
@@ -91,21 +91,25 @@ function CelestialLights({ motion, theme, reduced }: { motion: Motion; theme: Sc
   </>
 }
 
-function CameraRig({ motion }: { motion: Motion }) {
-  const look = useMemo(() => new THREE.Vector3(0, 3.31, 0), [])
+function CameraRig({ motion, opening }: { motion: Motion; opening: boolean }) {
+  const look = useMemo(() => new THREE.Vector3(), [])
   useFrame(({ camera, size }, dt) => {
     const aspect = size.width / Math.max(size.height, 1)
     const height = Math.max(9.55, 5.35 / aspect)
-    const distance = height / (2 * Math.tan(THREE.MathUtils.degToRad(16)) * motion.zoom)
-    const angle = .105 + motion.elevation
+    const { lerp, damp, degToRad } = THREE.MathUtils
+    const distance = height * lerp(.68, 1, motion.pullback) / (2 * Math.tan(degToRad(16)) * motion.zoom)
+    const angle = lerp(.215, .105, motion.pullback) + motion.elevation
+    look.y = lerp(GALAXY_HEIGHT - 1.17, 3.31, motion.pullback)
     const radius = distance * Math.cos(angle)
     const x = radius * Math.sin(motion.azimuth)
     const z = radius * Math.cos(motion.azimuth)
     const y = look.y + distance * Math.sin(angle)
-    const delta = Math.min(dt, .08)
-    camera.position.x = THREE.MathUtils.damp(camera.position.x, x, 14, delta)
-    camera.position.y = THREE.MathUtils.damp(camera.position.y, y, 14, delta)
-    camera.position.z = THREE.MathUtils.damp(camera.position.z, z, 14, delta)
+    if (opening) camera.position.set(x, y, z)
+    else {
+      const delta = Math.min(dt, .08)
+      camera.position.set(damp(camera.position.x, x, 14, delta),
+        damp(camera.position.y, y, 14, delta), damp(camera.position.z, z, 14, delta))
+    }
     camera.lookAt(look)
   }, -2)
   return null
@@ -122,15 +126,16 @@ function TreeTurntable({ motion, rotating, children }: {
   return <group ref={group}>{children}</group>
 }
 
-export function Scene({ motion, theme, crystal, reduced, active, rotating, children, onCamera }: {
-  motion: Motion; theme: SceneTheme; crystal: boolean; reduced: boolean; active: boolean; rotating: boolean; children?: ReactNode; onCamera?: (camera: THREE.Camera) => void
+export function Scene({ motion, theme, crystal, reduced, active, opening, rotating, children, onCamera }: {
+  motion: Motion; theme: SceneTheme; crystal: boolean; reduced: boolean; active: boolean
+  opening: boolean; rotating: boolean; children?: ReactNode; onCamera?: (camera: THREE.Camera) => void
 }) {
   return <Canvas camera={{ position: [0,5.06,16.56], fov: 32, near: .1, far: 80 }}
     onCreated={({ camera }) => onCamera?.(camera)}
     dpr={[1, 1.65]} frameloop={active ? 'always' : 'never'} flat
     gl={{ alpha:true, antialias: true, powerPreference: 'high-performance' }}
     fallback={<p className="scene-fallback">此浏览器需要支持 WebGL 2 才能显示圣诞树。</p>}>
-    <CameraRig motion={motion} />
+    <CameraRig motion={motion} opening={opening} />
     <Particles motion={motion} theme={theme} reduced={reduced} decorated />
     <CelestialLights motion={motion} theme={theme} reduced={reduced} />
     <TreeStar motion={motion} theme={theme} reduced={reduced} />

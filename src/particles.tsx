@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import type { Motion } from './motion'
+import { GALAXY_HEIGHT, type Motion } from './motion'
 import type { SceneTheme } from './themes'
 
 export const TAU = Math.PI * 2
@@ -132,7 +132,7 @@ function particlesGeometry(decorated: boolean) {
     const drift = arm * 1.87 + radius * .91
     const a = random() < .49 ? random() * TAU : drift + (random() - .5) * (1.85 + h)
     const depth = (random() - random()) * (.20 + h * .32)
-    return [Math.cos(a) * radius, .035 + depth, Math.sin(a) * radius * .88]
+    return [Math.cos(a) * radius, GALAXY_HEIGHT + depth, Math.sin(a) * radius * .88]
   }
   function burst(a: number, h: number) {
     const latitude = (random() - 0.5) * 2
